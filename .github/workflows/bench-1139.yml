@@ -15,7 +15,7 @@ jobs:
           - name: master
             ref: 8e072cb423873ea656c718e63a6305c1a3896ae5
           - name: fix
-            ref: 1a2683cb46dcef51b1c173c2e008da68888ea9cd
+            ref: 6d4aa87af9b76b343641635ef767349e91623242
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
