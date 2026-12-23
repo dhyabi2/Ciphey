@@ -13,13 +13,9 @@ jobs:
       matrix:
         include:
           - name: master
-            ref: 519429a5a324b82b7f70965707091bcb6cc1457b
+            ref: 540edecf1141e3302eeedfc41fc048b60dae4880
           - name: fix
-            ref: 1ad1cbae7b8c4710ccacdb94e3593aa2e776e051
-          - name: pr1163
-            ref: 1a887fec9fdadbbf073192f2e5611b6fde2eea81
-          - name: before1163
-            ref: 768b230076b252ea383be41f9574646d200068e8
+            ref: ee2bbd85c19f53b2a6a72fee5c3b46e2ad9096fb
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,7 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 1ad1cbae7b8c4710ccacdb94e3593aa2e776e051
+          ref: ee2bbd85c19f53b2a6a72fee5c3b46e2ad9096fb
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -62,8 +58,8 @@ jobs:
           for i in $(seq 45); do
             if bin/fix/search --bench --test > log 2>&1; then echo "run $i ok"; else echo "run $i FAILED"; grep -A3 panicked log | cut -c1-600; fi
           done > all
-          grep -A3 FAILED all; echo "whole bench: ok $(grep -c ' ok$' all) failed $(grep -c FAILED all)"
-          grep -c Success log; grep no_solution log
+          grep -A3 FAILED all || true; echo "whole bench: ok $(grep -c ' ok$' all) failed $(grep -c FAILED all)"
+          grep -c "^Testing search/" log; grep no_solution log
           uptime
   e2e:
     needs: build
@@ -71,7 +67,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 1ad1cbae7b8c4710ccacdb94e3593aa2e776e051
+          ref: ee2bbd85c19f53b2a6a72fee5c3b46e2ad9096fb
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -92,7 +88,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 1ad1cbae7b8c4710ccacdb94e3593aa2e776e051
+          ref: ee2bbd85c19f53b2a6a72fee5c3b46e2ad9096fb
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -112,11 +108,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [single, "(multi|no_solution|plaintext)"]
+        kind: ["single/[a-i]", "single/[j-z]", "multi/[a-i]", "(multi/[j-z]|no_solution|plaintext)"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 1ad1cbae7b8c4710ccacdb94e3593aa2e776e051
+          ref: ee2bbd85c19f53b2a6a72fee5c3b46e2ad9096fb
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -134,13 +130,13 @@ jobs:
           done
           python3 tmp/crit.py c1-master c1-fix; python3 tmp/crit.py c2-master c2-fix; echo "master against itself:"; python3 tmp/crit.py c1-master c2-master
           uptime
-  history:
+  cpu:
     needs: build
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 1ad1cbae7b8c4710ccacdb94e3593aa2e776e051
+          ref: ee2bbd85c19f53b2a6a72fee5c3b46e2ad9096fb
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -152,8 +148,6 @@ jobs:
       - run: |
           chmod +x bin/*/ciphey bin/*/search tmp/runs.sh; nproc; uptime
           export W=$PWD TMPDIR=$RUNNER_TEMP; ln -s . ciphey
-          U=éèêëàâäôöûüçéèêëàâäôöûüçéèêëàâäôöûüçéèêëàâäôöûüç
-          for b in before1163 pr1163 master fix; do for t in 1 4; do echo "== $b threads=$t"; tmp/runs.sh bin/$b/ciphey $t 3 40 $U; done; done
           cp bin/master/ciphey master2
           for t in 1 4; do echo "== CPU and wall, $t threads"; python3 tmp/cpu.py 40 $t master=bin/master/ciphey fix=bin/fix/ciphey copy=./master2; done
           H=$TMPDIR/h; mkdir -p $H/.ciphey; cp benches/data/config.toml $H/.ciphey/
