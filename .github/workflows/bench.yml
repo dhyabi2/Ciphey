@@ -1,0 +1,19 @@
+name: bench-guard
+on:
+  push:
+    branches: [tmp/bench-guard]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: rust:alpine
+    steps:
+      - run: apk add --no-cache musl-dev git bash gcc g++ make tar
+      - uses: actions/checkout@v4
+      - run: cargo build --release --locked --features mcp --bins -j4
+      - run: mkdir out && cp target/release/ciphey target/release/ciphey-mcp out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bins
+          path: out
