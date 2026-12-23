@@ -1,4 +1,4 @@
-# Throwaway: builds master and the #1139 branch and compares them. Deleted with the branch.
+# Throwaway: builds and compares master and the #1139 branch. Deleted with the branch.
 name: Bench 1139
 on:
   push:
@@ -13,9 +13,13 @@ jobs:
       matrix:
         include:
           - name: master
-            ref: 8e072cb423873ea656c718e63a6305c1a3896ae5
+            ref: 519429a5a324b82b7f70965707091bcb6cc1457b
           - name: fix
-            ref: 6d4aa87af9b76b343641635ef767349e91623242
+            ref: 1ad1cbae7b8c4710ccacdb94e3593aa2e776e051
+          - name: pr1163
+            ref: 1a887fec9fdadbbf073192f2e5611b6fde2eea81
+          - name: before1163
+            ref: 768b230076b252ea383be41f9574646d200068e8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,8 +33,131 @@ jobs:
           cp target/release/ciphey out/ciphey
           cp "$(sed -n 's/.*Executable benches.search.rs (\(.*\))/\1/p' log)" out/search
           git rev-parse HEAD > out/commit
-          ls -l out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.name }}
           path: out
+  loop:
+    needs: build
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 1ad1cbae7b8c4710ccacdb94e3593aa2e776e051
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: bin
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tmp
+          persist-credentials: false
+      - run: |
+          chmod +x bin/*/ciphey bin/*/search tmp/runs.sh; nproc; uptime
+          export W=$PWD TMPDIR=$RUNNER_TEMP
+          for i in $(seq 45); do
+            if bin/fix/search --bench --test > log 2>&1; then echo "run $i ok"; else echo "run $i FAILED"; grep -A3 panicked log | cut -c1-600; fi
+          done > all
+          grep -A3 FAILED all; echo "whole bench: ok $(grep -c ' ok$' all) failed $(grep -c FAILED all)"
+          grep -c Success log; grep no_solution log
+          uptime
+  e2e:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 1ad1cbae7b8c4710ccacdb94e3593aa2e776e051
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: bin
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tmp
+          persist-credentials: false
+      - run: |
+          chmod +x bin/*/ciphey bin/*/search tmp/runs.sh; nproc; uptime
+          export W=$PWD TMPDIR=$RUNNER_TEMP
+          python3 benches/e2e/run.py --subset quick --check bin/master/ciphey bin/fix/ciphey || echo "CHECK FAILED quick"
+          python3 benches/e2e/run.py --category no_answer --check bin/master/ciphey bin/fix/ciphey || echo "CHECK FAILED no_answer"
+          uptime
+  e2e-full:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 1ad1cbae7b8c4710ccacdb94e3593aa2e776e051
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: bin
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tmp
+          persist-credentials: false
+      - run: |
+          chmod +x bin/*/ciphey bin/*/search tmp/runs.sh; nproc; uptime
+          export W=$PWD TMPDIR=$RUNNER_TEMP
+          python3 benches/e2e/run.py --check bin/master/ciphey bin/fix/ciphey || echo "CHECK FAILED full"
+          uptime
+  criterion:
+    needs: build
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [single, "(multi|no_solution|plaintext)"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 1ad1cbae7b8c4710ccacdb94e3593aa2e776e051
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: bin
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tmp
+          persist-credentials: false
+      - run: |
+          chmod +x bin/*/ciphey bin/*/search tmp/runs.sh; nproc; uptime
+          export W=$PWD TMPDIR=$RUNNER_TEMP
+          for pass in "1 master" "1 fix" "2 fix" "2 master"; do
+            set -- $pass
+            CRITERION_HOME=$PWD/c$1-$2 bin/$2/search --bench "search/${{ matrix.kind }}" > log 2>&1 || { echo "$pass failed"; grep -A3 panicked log; }
+          done
+          python3 tmp/crit.py c1-master c1-fix; python3 tmp/crit.py c2-master c2-fix; echo "master against itself:"; python3 tmp/crit.py c1-master c2-master
+          uptime
+  history:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 1ad1cbae7b8c4710ccacdb94e3593aa2e776e051
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: bin
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tmp
+          persist-credentials: false
+      - run: |
+          chmod +x bin/*/ciphey bin/*/search tmp/runs.sh; nproc; uptime
+          export W=$PWD TMPDIR=$RUNNER_TEMP
+          U=éèêëàâäôöûüçéèêëàâäôöûüçéèêëàâäôöûüçéèêëàâäôöûüç
+          for b in before1163 pr1163 master fix; do for t in 1 4; do echo "== $b threads=$t"; tmp/runs.sh bin/$b/ciphey $t 3 40 $U; done; done
+          cp bin/master/ciphey master2
+          for t in 1 4; do echo "== CPU and wall, $t threads"; python3 tmp/cpu.py 40 $t master=bin/master/ciphey fix=bin/fix/ciphey copy=./master2; done
+          H=$TMPDIR/h; mkdir -p $H/.ciphey; cp benches/data/config.toml $H/.ciphey/
+          T="T00 l3= ox+#G WKyV pajU6j qxH@ %B4+a 5Pn^ 7p_v1q 9sLvu *+36i R5rL&3 mVJZI iO0 Ut8_m COTV"
+          for r in $(seq 12); do for b in master fix; do rm -f $H/.ciphey/*.sqlite; echo "top-results $b $(HOME=$H RAYON_NUM_THREADS=4 RUST_LOG=off,ciphey::searchers::astar=trace bin/$b/ciphey -d --top-results -c 5 -t "$T" </dev/null 2>&1 | grep -a 'Expanding batch' | tail -1 | grep -oE 'expanded [0-9]+' | head -1)"; done; done | tee top
+          for b in master fix; do awk -v b=$b '$2==b {n++; s+=$4} END {print b, "mean nodes in 5 s:", s/n}' top; done
+          uptime
