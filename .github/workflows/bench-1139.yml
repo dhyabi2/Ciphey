@@ -15,7 +15,7 @@ jobs:
           - name: master
             ref: 8e072cb423873ea656c718e63a6305c1a3896ae5
           - name: fix
-            ref: 48ab55050f3d7e1591927ef6b364bb8fecc90e5f
+            ref: 1a2683cb46dcef51b1c173c2e008da68888ea9cd
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,26 +34,3 @@ jobs:
         with:
           name: ${{ matrix.name }}
           path: out
-  loop:
-    needs: build
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        name: [master, fix]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: deterministic-search
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ${{ matrix.name }}
-          path: bin
-      - run: |
-          chmod +x bin/*
-          nproc
-          for i in $(seq 25); do
-            if bin/search --bench --test > log 2>&1; then echo "run $i ok"; else echo "run $i FAILED"; grep -A3 panicked log | cut -c1-600; fi
-          done | tee all
-          echo "ok: $(grep -c ' ok$' all) failed: $(grep -c FAILED all)"
