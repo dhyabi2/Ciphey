@@ -58,7 +58,7 @@ jobs:
           persist-credentials: false
       - run: |
           chmod +x bin/*/ciphey bin/*/search tmp/runs.sh; nproc; uptime
-          export W=$PWD TMPDIR=$RUNNER_TEMP
+          export W=$PWD TMPDIR=$RUNNER_TEMP; ln -s . ciphey
           for i in $(seq 45); do
             if bin/fix/search --bench --test > log 2>&1; then echo "run $i ok"; else echo "run $i FAILED"; grep -A3 panicked log | cut -c1-600; fi
           done > all
@@ -82,7 +82,7 @@ jobs:
           persist-credentials: false
       - run: |
           chmod +x bin/*/ciphey bin/*/search tmp/runs.sh; nproc; uptime
-          export W=$PWD TMPDIR=$RUNNER_TEMP
+          export W=$PWD TMPDIR=$RUNNER_TEMP; ln -s . ciphey
           python3 benches/e2e/run.py --subset quick --check bin/master/ciphey bin/fix/ciphey || echo "CHECK FAILED quick"
           python3 benches/e2e/run.py --category no_answer --check bin/master/ciphey bin/fix/ciphey || echo "CHECK FAILED no_answer"
           uptime
@@ -103,7 +103,7 @@ jobs:
           persist-credentials: false
       - run: |
           chmod +x bin/*/ciphey bin/*/search tmp/runs.sh; nproc; uptime
-          export W=$PWD TMPDIR=$RUNNER_TEMP
+          export W=$PWD TMPDIR=$RUNNER_TEMP; ln -s . ciphey
           python3 benches/e2e/run.py --check bin/master/ciphey bin/fix/ciphey || echo "CHECK FAILED full"
           uptime
   criterion:
@@ -127,7 +127,7 @@ jobs:
           persist-credentials: false
       - run: |
           chmod +x bin/*/ciphey bin/*/search tmp/runs.sh; nproc; uptime
-          export W=$PWD TMPDIR=$RUNNER_TEMP
+          export W=$PWD TMPDIR=$RUNNER_TEMP; ln -s . ciphey
           for pass in "1 master" "1 fix" "2 fix" "2 master"; do
             set -- $pass
             CRITERION_HOME=$PWD/c$1-$2 bin/$2/search --bench "search/${{ matrix.kind }}" > log 2>&1 || { echo "$pass failed"; grep -A3 panicked log; }
@@ -151,7 +151,7 @@ jobs:
           persist-credentials: false
       - run: |
           chmod +x bin/*/ciphey bin/*/search tmp/runs.sh; nproc; uptime
-          export W=$PWD TMPDIR=$RUNNER_TEMP
+          export W=$PWD TMPDIR=$RUNNER_TEMP; ln -s . ciphey
           U=éèêëàâäôöûüçéèêëàâäôöûüçéèêëàâäôöûüçéèêëàâäôöûüç
           for b in before1163 pr1163 master fix; do for t in 1 4; do echo "== $b threads=$t"; tmp/runs.sh bin/$b/ciphey $t 3 40 $U; done; done
           cp bin/master/ciphey master2
